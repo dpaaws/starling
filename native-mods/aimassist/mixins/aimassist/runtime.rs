@@ -75,13 +75,6 @@ impl Priority {
             Self::Angle => "Angle",
         }
     }
-    pub fn from_u8(v: u8) -> Self {
-        match v {
-            1 => Self::Closest,
-            2 => Self::Angle,
-            _ => Self::Combined,
-        }
-    }
     pub fn next(self) -> Self {
         match self {
             Self::Combined => Self::Closest,
@@ -106,13 +99,6 @@ impl AimPoint {
             Self::Chest => "Chest",
             Self::Head => "Head",
             Self::Adaptive => "Adaptive",
-        }
-    }
-    pub fn from_u8(v: u8) -> Self {
-        match v {
-            1 => Self::Head,
-            2 => Self::Adaptive,
-            _ => Self::Chest,
         }
     }
     pub fn next(self) -> Self {
@@ -223,13 +209,6 @@ impl AssistMode {
             Self::SoftLock => "While attacking",
         }
     }
-    pub fn from_u8(v: u8) -> Self {
-        if v == 0 {
-            Self::Silent
-        } else {
-            Self::SoftLock
-        }
-    }
     pub fn next(self) -> Self {
         match self {
             Self::Silent => Self::SoftLock,
@@ -326,52 +305,40 @@ pub struct Settings {
     pub mode: AssistMode,
 }
 
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            target_players: true,
-            target_mobs: false,
-            max_range: 30,
-            fov: 90,
-            priority: Priority::Combined,
-            aim_point: AimPoint::Chest,
-            turn_speed: 180,
-            reflex_ms: 150,
-            smoothness: 35,
-            jitter: 5,
-            mode: AssistMode::SoftLock,
-        }
-    }
+impl Settings {
+    pub const DEFAULT: Settings = Settings {
+        enabled: false,
+        target_players: true,
+        target_mobs: false,
+        max_range: 30,
+        fov: 90,
+        priority: Priority::Combined,
+        aim_point: AimPoint::Chest,
+        turn_speed: 180,
+        reflex_ms: 150,
+        smoothness: 35,
+        jitter: 5,
+        mode: AssistMode::SoftLock,
+    };
 }
 
-impl Settings {
-    /// Reads the settings from `get` (the game's mod settings); a missing or
-    /// unreadable value is the default, a number is held to its range.
-    pub fn load(get: &dyn Fn(&str) -> Option<String>) -> Self {
-        let d = Settings::default();
-        let flag = |k: &str, def: bool| get(k).map_or(def, |v| v == "true");
-        let num = |k: &str, def: u32, lo: u32, hi: u32| {
-            get(k)
-                .and_then(|v| v.parse::<u32>().ok())
-                .map_or(def, |v| v.clamp(lo, hi))
-        };
-        let small = |k: &str| get(k).and_then(|v| v.parse::<u8>().ok());
-        Self {
-            enabled: flag("enabled", d.enabled),
-            target_players: flag("target_players", d.target_players),
-            target_mobs: flag("target_mobs", d.target_mobs),
-            max_range: num("max_range", d.max_range, 1, 100),
-            fov: num("fov", d.fov, 10, 360),
-            priority: small("priority").map_or(d.priority, Priority::from_u8),
-            aim_point: small("aim_point").map_or(d.aim_point, AimPoint::from_u8),
-            turn_speed: num("turn_speed", d.turn_speed, 10, 720),
-            reflex_ms: num("reflex_ms", d.reflex_ms, 0, 500),
-            smoothness: num("smoothness", d.smoothness, 0, 100),
-            jitter: num("jitter", d.jitter, 0, 100),
-            mode: small("mode").map_or(d.mode, AssistMode::from_u8),
-        }
-    }
+// The settings live here, in memory: the game keeps a mod's setting files only for keys the mod
+// registered with the new mod API (mod_settings.rs), which a mod of the old hooks cannot do, so
+// `native_set_setting` would refuse every key. They start as DEFAULT at each launch.
+static SETTINGS: Mutex<Settings> = Mutex::new(Settings::DEFAULT);
+
+fn settings_lock() -> MutexGuard<'static, Settings> {
+    SETTINGS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The settings now.
+pub fn settings() -> Settings {
+    settings_lock().clone()
+}
+
+/// Changes the settings.
+pub fn update(change: impl FnOnce(&mut Settings)) {
+    change(&mut settings_lock());
 }
 
 // ── State between ticks ─────────────────────────────────────

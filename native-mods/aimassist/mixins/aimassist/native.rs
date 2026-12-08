@@ -2,14 +2,10 @@
 // (runtime.rs) the local player and the mobs, and turns the player's view to what
 // they answer. Injected as `crate::game::aimassist_native`. Only the window's own
 // Game aims (a server's Game does nothing).
-use super::aimassist::{self as aa, EntityKind, EntityRow, PlayerInfo, Settings, Vec3};
+use super::aimassist::{self as aa, EntityKind, EntityRow, PlayerInfo, Vec3};
 use super::Game;
 
 impl Game<'_> {
-    fn aimassist_load(&self) -> Settings {
-        Settings::load(&|key| self.native_setting(aa::ID, key))
-    }
-
     /// `native_tick`'s HEAD: once a tick.
     pub(super) fn aimassist_tick(&mut self) {
         if !self.native_window()
@@ -21,7 +17,7 @@ impl Game<'_> {
             aa::reset();
             return;
         }
-        let settings = self.aimassist_load();
+        let settings = aa::settings();
         if !settings.enabled {
             aa::reset();
             return;
@@ -68,7 +64,7 @@ impl Game<'_> {
 
     /// Options > Mods' buttons for Aim Assist's page.
     pub(super) fn aimassist_settings_page(&self) -> Vec<String> {
-        let s = self.aimassist_load();
+        let s = aa::settings();
         let on = |b: bool| if b { "ON" } else { "OFF" };
         vec![
             format!("Aim assist: {}", on(s.enabled)),
@@ -88,22 +84,20 @@ impl Game<'_> {
 
     /// A click on the page: the next value of that setting.
     pub(super) fn aimassist_settings_click(&self, button: usize) {
-        let s = self.aimassist_load();
-        let set = |key: &str, value: String| self.native_set_setting(aa::ID, key, &value);
-        match button {
-            0 => set("enabled", (!s.enabled).to_string()),
-            1 => set("target_players", (!s.target_players).to_string()),
-            2 => set("target_mobs", (!s.target_mobs).to_string()),
-            3 => set("mode", (s.mode.next() as u8).to_string()),
-            4 => set("priority", (s.priority.next() as u8).to_string()),
-            5 => set("aim_point", (s.aim_point.next() as u8).to_string()),
-            6 => set("max_range", aa::next_preset(&aa::RANGES, s.max_range).to_string()),
-            7 => set("fov", aa::next_preset(&aa::FOVS, s.fov).to_string()),
-            8 => set("turn_speed", aa::next_preset(&aa::TURNS, s.turn_speed).to_string()),
-            9 => set("reflex_ms", aa::next_preset(&aa::REFLEXES, s.reflex_ms).to_string()),
-            10 => set("smoothness", aa::next_preset(&aa::SMOOTHS, s.smoothness).to_string()),
-            11 => set("jitter", aa::next_preset(&aa::JITTERS, s.jitter).to_string()),
+        aa::update(|s| match button {
+            0 => s.enabled = !s.enabled,
+            1 => s.target_players = !s.target_players,
+            2 => s.target_mobs = !s.target_mobs,
+            3 => s.mode = s.mode.next(),
+            4 => s.priority = s.priority.next(),
+            5 => s.aim_point = s.aim_point.next(),
+            6 => s.max_range = aa::next_preset(&aa::RANGES, s.max_range),
+            7 => s.fov = aa::next_preset(&aa::FOVS, s.fov),
+            8 => s.turn_speed = aa::next_preset(&aa::TURNS, s.turn_speed),
+            9 => s.reflex_ms = aa::next_preset(&aa::REFLEXES, s.reflex_ms),
+            10 => s.smoothness = aa::next_preset(&aa::SMOOTHS, s.smoothness),
+            11 => s.jitter = aa::next_preset(&aa::JITTERS, s.jitter),
             _ => {}
-        }
+        });
     }
 }
