@@ -193,6 +193,7 @@ jobs:
       - name: Build
         env:
           MODS: ${{ matrix.build.mods }}
+          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
         run: |
           bundles=()
           for id in $MODS; do bundles+=("tools/native-mods/$id/mixins/$id"); done
